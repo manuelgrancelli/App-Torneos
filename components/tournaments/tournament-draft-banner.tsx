@@ -44,7 +44,7 @@ export function TournamentDraftBanner() {
   };
 
   return (
-    <Card className="border-amber-500/40 bg-amber-500/5 shadow-xs overflow-hidden">
+    <Card className="border border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/10 shadow-xs overflow-hidden">
       <CardContent className="p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="size-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">

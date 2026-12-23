@@ -36,7 +36,7 @@ export function OrganizedTournamentCard({ tournament }: { tournament: Tournament
   return (
     <Link
       href={`/torneos/${tournament.id}`}
-      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card/95 to-primary/5 p-4 sm:p-4.5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-4 sm:p-4.5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 dark:hover:border-zinc-700 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {/* Indicador de estado superior */}
       <div
@@ -106,7 +106,7 @@ export function OrganizedTournamentCard({ tournament }: { tournament: Tournament
         )}
 
         {/* Panel de parejas inscriptas */}
-        <div className="space-y-1.5 rounded-xl bg-background/60 p-2.5 sm:px-3 sm:py-2 border border-border/70 backdrop-blur-xs">
+        <div className="space-y-1.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/40 p-2.5 sm:px-3 sm:py-2 border border-zinc-200/80 dark:border-zinc-800/80">
           <div className="flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
               <Users className="size-3.5 text-primary" aria-hidden="true" />
@@ -129,7 +129,7 @@ export function OrganizedTournamentCard({ tournament }: { tournament: Tournament
       </div>
 
       {/* Footer con fechas y botón de administrar */}
-      <div className="mt-3.5 flex items-center justify-between border-t border-border/80 pt-2.5 text-xs">
+      <div className="mt-3.5 flex items-center justify-between border-t border-zinc-100 dark:border-zinc-800 pt-2.5 text-xs">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-950 dark:text-white transition-colors">
           <CalendarDays className="size-3.5 text-primary shrink-0" aria-hidden="true" />
           <span>{formatDateRange(tournament.startsOn, tournament.endsOn)}</span>
@@ -153,7 +153,7 @@ export function ParticipationCard({ participation }: { participation: Participat
   return (
     <Link
       href={href}
-      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border-2 border-border bg-card p-4 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-4 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 dark:hover:border-zinc-700 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="space-y-3.5">
         {/* Cabecera */}
@@ -178,7 +178,7 @@ export function ParticipationCard({ participation }: { participation: Participat
         </div>
 
         {/* Detalle del equipo del participante */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/30 p-3 border border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/40 p-3 border border-zinc-200/80 dark:border-zinc-800/80">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-xs">
               <ShieldCheck className="size-4" aria-hidden="true" />
@@ -201,7 +201,7 @@ export function ParticipationCard({ participation }: { participation: Participat
       </div>
 
       {/* Footer */}
-      <div className="mt-3.5 flex items-center justify-between border-t border-border/80 pt-2.5 text-xs">
+      <div className="mt-3.5 flex items-center justify-between border-t border-zinc-100 dark:border-zinc-800 pt-2.5 text-xs">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-950 dark:text-white transition-colors">
           <CalendarDays className="size-3.5 text-primary shrink-0" aria-hidden="true" />
           <span>{formatDateRange(tournament.startsOn, tournament.endsOn)}</span>
@@ -233,7 +233,7 @@ export function FinishedTournamentCard({ tournament }: { tournament: TournamentL
   return (
     <Link
       href={`/torneos/${tournament.id}`}
-      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-card p-4 sm:p-4.5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-4 sm:p-4.5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 dark:hover:border-zinc-700 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {/* Indicador de estado superior neutral / zinc */}
       <div className="absolute inset-x-0 top-0 h-1 bg-zinc-400/80" />

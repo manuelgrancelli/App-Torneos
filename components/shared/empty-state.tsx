@@ -19,7 +19,7 @@ type EmptyStateProps = {
 /** Estado vacío estándar para listados y secciones sin datos. */
 export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
   return (
-    <Empty className="border-2 border-dashed border-border">
+    <Empty className="border border-dashed border-zinc-300 dark:border-zinc-700 bg-white/70 dark:bg-zinc-900/50">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Icon aria-hidden="true" />

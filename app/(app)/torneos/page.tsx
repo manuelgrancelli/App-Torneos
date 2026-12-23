@@ -39,20 +39,24 @@ export default async function TournamentsPage() {
         title="Mis torneos"
         description="Gestioná tus competencias organizadas o seguí los torneos donde jugás."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" className="border-border/80 hover:bg-muted">
-              <Link href="/circuitos">
-                <Trophy className="size-4 mr-1.5 text-amber-500" aria-hidden="true" />
-                Circuitos anuales
-              </Link>
-            </Button>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
             <Button
               asChild
-              className="bg-primary text-primary-foreground shadow-sm shadow-primary/25 hover:shadow-md hover:shadow-primary/35 transition-all active:scale-[0.98]"
+              className="w-full sm:w-auto bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 shadow-xs transition-all active:scale-[0.98]"
             >
               <Link href="/torneos/nuevo">
                 <Plus className="size-4 mr-1.5" aria-hidden="true" />
                 Crear torneo
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              className="w-full sm:w-auto border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 shadow-2xs"
+            >
+              <Link href="/circuitos">
+                <Trophy className="size-4 mr-1.5 text-amber-500" aria-hidden="true" />
+                Circuitos anuales
               </Link>
             </Button>
           </div>
@@ -137,7 +141,7 @@ async function PlayerHome({
         />
       ) : null}
 
-      <div className="rounded-xl border border-border/70 bg-card p-4 text-xs text-muted-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-4 text-xs text-muted-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
         <div>
           <p className="font-semibold text-foreground text-sm">¿Tenés un club o complejo y querés organizar torneos?</p>
           <p className="mt-0.5 text-xs text-muted-foreground">Los administradores habilitan cuentas de organizador para gestionar torneos y fixtures.</p>

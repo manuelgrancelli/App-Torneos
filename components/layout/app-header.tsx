@@ -9,7 +9,7 @@ import { UserMenu } from "./user-menu";
 /** Header del área privada: marca, navegación (desktop) y menú de usuario. */
 export function AppHeader({ user, role }: { user: CurrentUser; role: AccountRole }) {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <header className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:supports-[backdrop-filter]:bg-background/80">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-3 px-4">
         <Link
           href="/torneos"
