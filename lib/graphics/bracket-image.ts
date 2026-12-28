@@ -4,6 +4,7 @@
  */
 
 import type { BracketCard } from "@/lib/competition-view";
+import { DEFAULT_TIMEZONE, formatInTimeZone } from "@/lib/dates";
 import { roundName } from "@/lib/domain/bracket";
 
 export type GenerateBracketImageOptions = {
@@ -12,6 +13,7 @@ export type GenerateBracketImageOptions = {
   sportName?: string | null;
   cards: BracketCard[];
   champion?: string | null;
+  timezone?: string;
 };
 
 function drawRoundedRect(
@@ -64,7 +66,7 @@ export function renderBracketToCanvas(
   canvas: HTMLCanvasElement,
   options: GenerateBracketImageOptions,
 ) {
-  const { tournamentName, categoryName, sportName, cards, champion } = options;
+  const { tournamentName, categoryName, sportName, cards, champion, timezone = DEFAULT_TIMEZONE } = options;
   const ctx = canvas.getContext("2d");
   if (!ctx || cards.length === 0) return;
 
@@ -81,8 +83,13 @@ export function renderBracketToCanvas(
   const r1Matches = columns[0] ?? [];
   const r1Count = Math.max(r1Matches.length, 1);
 
-  const cardWidth = 280;
-  const cardHeight = 88;
+  const hasAnyMetaFooter = cards.some(
+    (c) => !c.isBye && Boolean(c.startsAt || c.courtName || c.resultText),
+  );
+
+  const cardWidth = 296;
+  const cardFooterHeight = hasAnyMetaFooter ? 24 : 0;
+  const cardHeight = 84 + cardFooterHeight;
   const gapX = 48;
   const marginX = 64;
 
@@ -316,7 +323,7 @@ export function renderBracketToCanvas(
     colCards.forEach((card) => {
       const pos = posMap.get(card.key);
       if (!pos) return;
-      drawMatchCard(ctx, pos.x, pos.y, cardWidth, cardHeight, card, roundNumber === totalRounds);
+      drawMatchCard(ctx, pos.x, pos.y, cardWidth, cardHeight, card, roundNumber === totalRounds, cardFooterHeight, timezone);
     });
   });
 
@@ -333,7 +340,7 @@ export function renderBracketToCanvas(
     ctx.textBaseline = "middle";
     ctx.fillText("🥉 3ER PUESTO", lastColX + cardWidth / 2, thirdY - 14);
 
-    drawMatchCard(ctx, lastColX, thirdY, cardWidth, cardHeight, third, false);
+    drawMatchCard(ctx, lastColX, thirdY, cardWidth, cardHeight, third, false, cardFooterHeight, timezone);
   }
 
   // 7. Pie de página
@@ -353,6 +360,23 @@ export function renderBracketToCanvas(
   ctx.fillText(dateStr, width - marginX, footerY);
 }
 
+function formatScheduleForCanvas(card: BracketCard, timezone: string): string | null {
+  if (card.isBye) return null;
+  const parts: string[] = [];
+  if (card.startsAt) {
+    try {
+      const raw = formatInTimeZone(card.startsAt, timezone, "EEE d/M HH:mm");
+      parts.push(raw.charAt(0).toUpperCase() + raw.slice(1));
+    } catch {
+      // Ignorar fecha malformada
+    }
+  }
+  if (card.courtName) {
+    parts.push(card.courtName);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 function drawMatchCard(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -361,6 +385,8 @@ function drawMatchCard(
   height: number,
   card: BracketCard,
   isFinal: boolean,
+  footerHeight: number,
+  timezone: string,
 ) {
   // Fondo de la tarjeta en carbón neutro
   drawRoundedRect(ctx, x, y, width, height, 12);
@@ -370,14 +396,15 @@ function drawMatchCard(
   ctx.lineWidth = isFinal ? 1.6 : 1.2;
   ctx.stroke();
 
-  const halfH = (height - 1) / 2;
+  const teamsHeight = height - footerHeight;
+  const halfH = (teamsHeight - 1) / 2;
 
   // Línea divisoria entre home y away
   ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
   ctx.fillRect(x + 10, y + halfH, width - (isFinal ? 54 : 20), 1);
 
   // Equipo 1 (Home)
-  drawTeamSlot(ctx, x, y, width, halfH, card.home, "Por definir", card.resultText, true, isFinal);
+  drawTeamSlot(ctx, x, y, width, halfH, card.home, "Por definir", card.resultText, true, isFinal, footerHeight > 0);
 
   // Equipo 2 (Away)
   drawTeamSlot(
@@ -391,13 +418,62 @@ function drawMatchCard(
     card.resultText,
     false,
     isFinal,
+    footerHeight > 0,
   );
+
+  // Franja inferior de horario / cancha / resultado (cuando hay horarios definidos en el cuadro)
+  if (footerHeight > 0) {
+    const footerY = y + teamsHeight;
+    drawRoundedRect(ctx, x + 1, footerY, width - 2, footerHeight - 1, [0, 0, 11, 11]);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
+    ctx.fillRect(x + 1, footerY, width - 2, 1);
+
+    const scheduleLabel = formatScheduleForCanvas(card, timezone);
+    const centerY = footerY + footerHeight / 2;
+    ctx.textBaseline = "middle";
+
+    if (card.isBye) {
+      ctx.font = "italic 11px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = "#71717a";
+      ctx.textAlign = "left";
+      ctx.fillText("Pasa directo (bye)", x + 12, centerY);
+    } else if (scheduleLabel && card.resultText) {
+      ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.textAlign = "left";
+      const maxSchedW = width - 110;
+      ctx.fillText(truncateText(ctx, scheduleLabel, maxSchedW), x + 12, centerY);
+
+      ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = "#34d399";
+      ctx.textAlign = "right";
+      ctx.fillText(truncateText(ctx, card.resultText, 88), x + width - 12, centerY);
+    } else if (scheduleLabel) {
+      ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = "#e2e8f0";
+      ctx.textAlign = "left";
+      ctx.fillText(truncateText(ctx, scheduleLabel, width - 24), x + 12, centerY);
+    } else if (card.resultText) {
+      ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = "#34d399";
+      ctx.textAlign = "left";
+      ctx.fillText(truncateText(ctx, card.resultText, width - 24), x + 12, centerY);
+    } else {
+      ctx.font = "italic 11px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = "#52525b";
+      ctx.textAlign = "left";
+      ctx.fillText("Horario a confirmar", x + 12, centerY);
+    }
+  }
 
   // Si es la final, dibujar medallón de la copa dorada brillante a la derecha
   if (isFinal) {
-    const trophySize = 38;
+    const trophySize = 36;
     const trophyX = x + width - trophySize - 10;
-    const trophyY = y + (height - trophySize) / 2;
+    const trophyY = y + (teamsHeight - trophySize) / 2;
     const centerX = trophyX + trophySize / 2;
     const centerY = trophyY + trophySize / 2;
     const radius = trophySize / 2;
@@ -470,13 +546,19 @@ function drawTeamSlot(
   resultText: string | null,
   isTop: boolean,
   isFinal?: boolean,
+  hasFooter?: boolean,
 ) {
   const isWinner = team?.winner ?? false;
   const isProvisional = team?.isProvisional ?? false;
 
   // Resaltado de ganador sutil
   if (isWinner) {
-    drawRoundedRect(ctx, x + 2, y + 2, width - 4, height - 4, isTop ? [10, 10, 0, 0] : [0, 0, 10, 10]);
+    const radii: [number, number, number, number] = isTop
+      ? [10, 10, 0, 0]
+      : hasFooter
+        ? [0, 0, 0, 0]
+        : [0, 0, 10, 10];
+    drawRoundedRect(ctx, x + 2, y + 2, width - 4, height - 4, radii);
     ctx.fillStyle = "rgba(16, 185, 129, 0.12)";
     ctx.fill();
   }

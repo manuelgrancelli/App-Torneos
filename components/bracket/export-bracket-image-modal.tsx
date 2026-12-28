@@ -23,6 +23,7 @@ export type ExportBracketImageModalProps = {
   sportName?: string | null;
   cards: BracketCard[];
   champion?: string | null;
+  timezone?: string;
   variant?: "outline" | "default" | "secondary";
   size?: "default" | "sm" | "lg";
   buttonText?: string;
@@ -35,6 +36,7 @@ export function ExportBracketImageModal({
   sportName,
   cards,
   champion,
+  timezone,
   variant = "outline",
   size = "default",
   buttonText = "Descargar",
@@ -67,6 +69,7 @@ export function ExportBracketImageModal({
         sportName,
         cards,
         champion,
+        timezone,
       });
 
       canvas.toBlob((blob) => {

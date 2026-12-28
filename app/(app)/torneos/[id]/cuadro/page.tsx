@@ -315,6 +315,7 @@ export default async function BracketPage({
                 sportName={tournament.sport.name}
                 cards={cards}
                 champion={champion}
+                timezone={tournament.timezone}
               />
             ) : null}
           </div>
