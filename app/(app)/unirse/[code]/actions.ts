@@ -74,7 +74,7 @@ export const registerTeam = createAction(registerTeamSchema, async (input, { sup
 
   const { data: members, error: membersError } = await supabase
     .from("team_members")
-    .select("id, role, user_id")
+    .select("id, role, user_id, email")
     .eq("team_id", data);
   if (membersError) {
     console.error("[registration] No se pudieron consultar los integrantes para invitar:", membersError.code);
@@ -82,7 +82,9 @@ export const registerTeam = createAction(registerTeamSchema, async (input, { sup
     return actionOk({ teamId: data }, "La inscripción quedó pendiente. No pudimos preparar la invitación; revisá tu equipo para reenviarla.");
   }
 
-  const pendingMembers = members.filter((member) => member.role === "player" && member.user_id === null);
+  const pendingMembers = members.filter(
+    (member) => member.role === "player" && member.user_id === null && Boolean(member.email),
+  );
   let invitationWarning = false;
   if (pendingMembers.length > 0) {
     const origin = await getRequestOrigin();

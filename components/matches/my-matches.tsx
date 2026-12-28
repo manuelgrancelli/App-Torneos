@@ -24,6 +24,8 @@ export type MyMatch = {
   id: string;
   section: string;
   rivalName: string;
+  possibleRivals?: [string, string] | null;
+  rivalSourceLabel?: string | null;
   startsAt: string | null;
   endsAt: string | null;
   courtName: string | null;
@@ -85,7 +87,25 @@ export function MyMatches({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">{match.section}</p>
-                  <p className="truncate font-medium">vs {match.rivalName}</p>
+                  {match.possibleRivals ? (
+                    <>
+                      <p className="font-medium">
+                        Posible rival: {match.possibleRivals[0]} o {match.possibleRivals[1]}
+                      </p>
+                      {match.rivalSourceLabel ? (
+                        <p className="text-[11px] text-muted-foreground">{match.rivalSourceLabel}</p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <p className="truncate font-medium">
+                        {match.rivalName === "Rival a definir" ? "Rival a definir" : `vs ${match.rivalName}`}
+                      </p>
+                      {match.rivalSourceLabel ? (
+                        <p className="text-[11px] text-muted-foreground">{match.rivalSourceLabel}</p>
+                      ) : null}
+                    </>
+                  )}
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-medium tabular-nums">{match.resultText ?? "—"}</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareMatchesChronological, buildBoardMatches, groupStandings, matchStageLabel, qualifiersFromStandings, cardsFromMatches } from "./competition-view";
+import { compareMatchesChronological, buildBoardMatches, groupStandings, matchStageLabel, qualifiersFromStandings, cardsFromMatches, resolvePendingRival } from "./competition-view";
 import type { MatchView, GroupView, ConfirmationView } from "@/lib/data/competition";
 import type { StandingRow } from "@/lib/domain/standings";
 
@@ -546,6 +546,93 @@ describe("cardsFromMatches", () => {
     const cards = cardsFromMatches(rawMatches, new Map(), new Map(), undefined, "cat-5ta");
     expect(cards).toHaveLength(3); // Cruce 1, Cruce 2 y Final (sin el Cruce 1 duplicado)
     expect(cards.map((c) => `${c.round}-${c.position}`)).toEqual(["1-1", "1-2", "4-1"]);
+  });
+});
+
+describe("resolvePendingRival", () => {
+  const baseMatch: MatchView = {
+    id: "m",
+    categoryId: null,
+    stage: "playoff",
+    groupId: null,
+    round: 1,
+    position: 0,
+    homeTeamId: null,
+    awayTeamId: null,
+    isBye: false,
+    isThirdPlace: false,
+    nextMatchId: null,
+    nextMatchSide: null,
+    loserNextMatchId: null,
+    loserNextMatchSide: null,
+    slotId: null,
+    courtId: null,
+    startsAt: null,
+    endsAt: null,
+    scheduleLocked: false,
+    result: null,
+    winnerTeamId: null,
+    isDraw: false,
+    isWalkover: false,
+    resultStatus: null,
+  };
+
+  it("resuelve los 2 posibles rivales desde un partido de 16avos que alimenta Octavos", () => {
+    const octavosMatch: MatchView = {
+      ...baseMatch,
+      id: "m-octavos-0",
+      round: 2,
+      position: 0,
+      homeTeamId: "mi-equipo",
+      awayTeamId: null,
+    };
+    const feeder16avos: MatchView = {
+      ...baseMatch,
+      id: "m-16avos-1",
+      round: 1,
+      position: 1,
+      homeTeamId: "rival-a",
+      awayTeamId: "rival-b",
+      nextMatchId: "m-octavos-0",
+      nextMatchSide: "away",
+    };
+
+    const teamNames = new Map([
+      ["mi-equipo", "Grancelli / Mamushka"],
+      ["rival-a", "Pérez / Gómez"],
+      ["rival-b", "López / Díaz"],
+    ]);
+
+    // 5 rondas totales: R1=16avos, R2=Octavos, R3=Cuartos, R4=Semifinal, R5=Final
+    const resolved = resolvePendingRival(octavosMatch, "mi-equipo", [feeder16avos, octavosMatch], teamNames, 5);
+    expect(resolved.possibleRivals).toEqual(["Pérez / Gómez", "López / Díaz"]);
+    expect(resolved.rivalSourceLabel).toBe("Ganador de 16avos de final");
+  });
+
+  it("devuelve 'Rival a definir' si el cruce previo todavía no tiene equipos asignados", () => {
+    const octavosMatch: MatchView = {
+      ...baseMatch,
+      id: "m-octavos-0",
+      round: 2,
+      position: 0,
+      homeTeamId: "mi-equipo",
+      awayTeamId: null,
+    };
+    const feeder16avos: MatchView = {
+      ...baseMatch,
+      id: "m-16avos-1",
+      round: 1,
+      position: 1,
+      homeTeamId: null,
+      awayTeamId: null,
+      nextMatchId: "m-octavos-0",
+      nextMatchSide: "away",
+    };
+
+    const resolved = resolvePendingRival(octavosMatch, "mi-equipo", [feeder16avos, octavosMatch], new Map(), 5);
+    expect(resolved.rivalName).toBe("Rival a definir");
+    expect(resolved.possibleRivals).toBeNull();
+    expect(resolved.rivalSourceLabel).toBe("Ganador de 16avos de final");
   });
 });
 

@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { teamNoun } from "@/lib/domain/tournament-status";
 import { applyServerErrors, firstErrorMessage } from "@/lib/forms";
+import { emailSchema } from "@/lib/validation/auth";
 import { registerTeamSchema } from "@/lib/validation/registration";
 import { getPlayablePaymentMethods, type PaymentConfig, type PaymentMethodType } from "@/lib/domain/payment";
 import { launchMercadoPagoPayment } from "@/lib/payments/mercadopago-client";
@@ -47,6 +48,23 @@ type TeamFormProps = {
   paymentConfig?: PaymentConfig | null;
   onSaved?: () => void;
 } & ({ mode: "register"; code: string } | { mode: "edit"; teamId: string });
+
+/** Deriva el nombre del compañero desde el nombre de la pareja cuando no se ingresa email. */
+function extractCompanionName(teamName: string, index: number, totalCompanions: number): string {
+  if (totalCompanions === 1) {
+    const trimmed = teamName.trim();
+    const parts = trimmed
+      .split(/\s*(?:\/|-|&|\by\b)\s*/i)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const partnerName = parts[1];
+    if (partnerName) {
+      return partnerName.slice(0, 80);
+    }
+    return "Compañero";
+  }
+  return `Compañero ${index + 1}`;
+}
 
 /** Alta de inscripción o edición del plantel (capitán). */
 export function TeamForm(props: TeamFormProps) {
@@ -150,21 +168,50 @@ export function TeamForm(props: TeamFormProps) {
       memberEmails = validPlayers.map((p) => p.email);
       memberNames = validPlayers.map((p) => p.name);
       playerPayload = validPlayers;
-    } else {
-      const cleanedEmails = values.memberEmails.map((e) => e.trim().toLowerCase()).filter(Boolean);
-      if (captainEmailNormalized) {
-        const hasSelf = cleanedEmails.some((e) => e === captainEmailNormalized);
-        if (hasSelf) {
-          form.setError("memberEmails", {
-            message: !isFootball && props.teamSize === 2
-              ? "No podés ingresar tu propio email: vos ya sos el capitán de la pareja."
-              : "No podés incluir tu propio email: vos ya sos el capitán del equipo.",
-          });
-          toast.error("No podés incluir tu propio email como compañero.");
-          return;
+    } else if (companions > 0) {
+      const normalizedEmails: string[] = [];
+      const derivedNames: string[] = [];
+      const seenEmails = new Set<string>();
+
+      for (let i = 0; i < companions; i++) {
+        const rawEmail = (values.memberEmails[i] ?? "").trim().toLowerCase();
+        if (rawEmail) {
+          if (!emailSchema.safeParse(rawEmail).success) {
+            form.setError(`memberEmails.${i}`, {
+              message: "Ingresá un email válido o dejalo vacío.",
+            });
+            toast.error("El email ingresado no es válido. Corregilo o dejalo vacío.");
+            return;
+          }
+          if (captainEmailNormalized && rawEmail === captainEmailNormalized) {
+            form.setError(`memberEmails.${i}`, {
+              message:
+                props.teamSize === 2
+                  ? "No podés ingresar tu propio email: vos ya sos el capitán de la pareja."
+                  : "No podés incluir tu propio email: vos ya sos el capitán del equipo.",
+            });
+            toast.error("No podés incluir tu propio email como compañero.");
+            return;
+          }
+          if (seenEmails.has(rawEmail)) {
+            form.setError(`memberEmails.${i}`, {
+              message: "Este email está repetido.",
+            });
+            toast.error("Hay emails repetidos en los compañeros.");
+            return;
+          }
+          seenEmails.add(rawEmail);
+          normalizedEmails.push(rawEmail);
+          derivedNames.push("");
+        } else if (props.mode === "register") {
+          // Email opcional: se inscribe igualmente al compañero usando el nombre derivado de la pareja
+          normalizedEmails.push("");
+          derivedNames.push(extractCompanionName(values.teamName, i, companions));
         }
       }
-      memberEmails = cleanedEmails;
+
+      memberEmails = normalizedEmails;
+      memberNames = derivedNames;
     }
 
     const payload = {
@@ -244,8 +291,8 @@ export function TeamForm(props: TeamFormProps) {
                 : isFootball
                   ? "Vos quedás registrado como capitán. Podés ingresar el escudo y nombre de tu equipo, y sumar o invitar compañeros con link."
                   : props.teamSize === 2
-                    ? "El torneo se juega en parejas (2 personas). Vos ya quedás registrado como capitán; abajo ingresás el email de tu pareja para invitarla."
-                    : `Vos ya quedás como capitán; abajo ingresá los emails de tus ${companions} compañeros.`}
+                    ? "El torneo se juega en parejas (2 personas). Vos ya quedás como capitán; el email de tu pareja es opcional."
+                    : `Vos ya quedás como capitán; el email de tus ${companions} compañeros es opcional.`}
             </p>
           </div>
         </div>
@@ -409,7 +456,9 @@ export function TeamForm(props: TeamFormProps) {
                   : "Inscribir y pagar con Mercado Pago ↗"
                 : props.teamSize === 1
                   ? "Inscribirme al torneo"
-                  : "Inscribir equipo"
+                  : props.teamSize === 2
+                    ? "Inscribir pareja"
+                    : "Inscribir equipo"
               : "Guardar cambios"}
           </Button>
         </div>

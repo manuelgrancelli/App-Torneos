@@ -67,10 +67,10 @@ export function MemberEmailsField({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
         <FieldLegend variant="label" className="text-xs font-medium">
           {count === 1
-            ? "Email de tu pareja"
+            ? "Email de tu pareja (opcional)"
             : isFlexible
               ? "Emails de tus compañeros (opcional al inscribirte)"
-              : "Emails de tus compañeros"}
+              : "Emails de tus compañeros (opcional)"}
         </FieldLegend>
         {count > 3 ? (
           <Button
@@ -88,10 +88,10 @@ export function MemberEmailsField({
 
       <FieldDescription className="text-[11px] leading-snug">
         {count === 1
-          ? "Se vincula con su cuenta. Si todavía no tiene, queda pendiente hasta que se registre con ese email."
+          ? "Si tu pareja no tiene mail o cuenta, dejalo vacío y anotate igual. Si lo cargás, se vincula con su cuenta."
           : isFlexible
             ? "Podés cargar los que tengas a mano ahora, o dejarlo en blanco e invitar a tus compañeros con link directo de WhatsApp desde la pantalla de tu equipo."
-            : "Se vinculan con su cuenta. Si todavía no tienen, quedan pendientes hasta que se registren con ese email."}
+            : "Si tus compañeros no tienen mail o cuenta, podés dejarlo vacío e inscribirte igual."}
       </FieldDescription>
 
       {pasteOpen ? (
@@ -115,7 +115,7 @@ export function MemberEmailsField({
           <Field key={index} data-invalid={Boolean(errors[index])} className="space-y-1">
             <div className="flex items-center justify-between">
               <FieldLabel htmlFor={`${idPrefix}-${index}`} className="text-[11px] font-medium text-muted-foreground">
-                {count === 1 ? "Email de tu pareja" : `Compañero ${index + 1}`}
+                {count === 1 ? "Email de tu pareja (opcional)" : `Compañero ${index + 1} (opcional)`}
               </FieldLabel>
               {isFlexible ? (
                 <button
@@ -133,7 +133,7 @@ export function MemberEmailsField({
               type="email"
               inputMode="email"
               autoComplete="off"
-              placeholder={count === 1 ? "pareja@ejemplo.com" : `compañero${index + 1}@ejemplo.com`}
+              placeholder={count === 1 ? "Opcional · pareja@ejemplo.com" : `Opcional · compañero${index + 1}@ejemplo.com`}
               value={email}
               aria-invalid={Boolean(errors[index])}
               className="h-9 text-base sm:text-xs"

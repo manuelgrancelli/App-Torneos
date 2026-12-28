@@ -105,8 +105,8 @@ export default async function JoinTournamentPage({ params }: PageProps<"/unirse/
 
   return (
     <div className="mx-auto w-full max-w-md sm:max-w-lg space-y-3.5 min-w-0 overflow-x-hidden">
-      {/* Afiche / Flyer de reglas oficial del torneo */}
-      {bannerUrl ? (
+      {/* Afiche / Flyer de reglas oficial del torneo (solo mientras se inscribe) */}
+      {bannerUrl && !myAmericanParticipant && !tournament.my_team_id ? (
         <section aria-label="Flyer oficial y reglas del torneo" className="space-y-1">
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -144,15 +144,14 @@ export default async function JoinTournamentPage({ params }: PageProps<"/unirse/
           <li className="inline-flex items-center gap-1">
             <Users className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
             <span>
-              {hasCategories
-                ? `${tournament.approved_teams} ${
-                    isFootball
-                      ? tournament.approved_teams === 1
-                        ? "equipo inscripto"
-                        : "equipos inscriptos"
-                      : `${approvedTeamsLabel(tournament.min_team_size, tournament.sport_id)} inscriptas`
-                  }`
-                : `${tournament.approved_teams} de ${tournament.max_teams} ${approvedTeamsLabel(tournament.min_team_size, tournament.sport_id)}`}
+              {tournament.approved_teams}{" "}
+              {tournament.approved_teams === 1
+                ? isFootball
+                  ? "equipo aprobado"
+                  : tournament.min_team_size === 1
+                    ? "jugador inscripto"
+                    : "pareja aprobada"
+                : approvedTeamsLabel(tournament.min_team_size, tournament.sport_id)}
             </span>
           </li>
         </ul>
@@ -250,8 +249,8 @@ export default async function JoinTournamentPage({ params }: PageProps<"/unirse/
                 : tournament.min_team_size === 1
                   ? "Completá tu nombre y seleccioná tu categoría para inscribirte."
                   : tournament.min_team_size === 2
-                    ? "Vos quedás como capitán. Cargá el email de tu pareja para invitarla."
-                    : "Vos quedás como capitán. Cargá los emails de tus compañeros."}
+                    ? "Vos quedás como capitán. Poné el nombre de la pareja y, si querés, sumá el email de tu compañero (opcional)."
+                    : "Vos quedás como capitán. Poné el nombre del equipo y sumá los emails de tus compañeros (opcional)."}
             </p>
           </CardHeader>
           <CardContent className="pt-0">

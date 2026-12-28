@@ -233,6 +233,131 @@ export function buildBoardMatches(
   return items.sort(compareMatchesChronological);
 }
 
+export type ResolvedRival = {
+  rivalName: string;
+  possibleRivals: [string, string] | null;
+  rivalSourceLabel: string | null;
+};
+
+/**
+ * Resuelve el nombre del rival para un partido real (ya creado en DB).
+ * Si el rival todavía no está definido (`null`), inspecciona el partido previo
+ * que alimenta ese casillero (por ejemplo, un cruce de 16avos que define al
+ * rival de octavos) y devuelve los 2 posibles rivales si ya se conocen.
+ */
+export function resolvePendingRival(
+  match: MatchView,
+  teamId: string,
+  allMatches: MatchView[],
+  teamNames: Map<string, string>,
+  playoffRounds: number,
+): ResolvedRival {
+  const rivalId = match.homeTeamId === teamId ? match.awayTeamId : match.homeTeamId;
+  if (rivalId) {
+    return {
+      rivalName: teamNames.get(rivalId) ?? "Equipo",
+      possibleRivals: null,
+      rivalSourceLabel: null,
+    };
+  }
+
+  const rivalSide: "home" | "away" = match.homeTeamId === teamId ? "away" : "home";
+
+  if (match.stage === "playoff") {
+    const sameCategory = (m: MatchView) =>
+      match.categoryId ? m.categoryId === match.categoryId : true;
+
+    let feeder = allMatches.find(
+      (f) => f.nextMatchId === match.id && f.nextMatchSide === rivalSide,
+    );
+    let isLoserFeeder = false;
+
+    if (!feeder) {
+      feeder = allMatches.find(
+        (f) => f.loserNextMatchId === match.id && f.loserNextMatchSide === rivalSide,
+      );
+      if (feeder) isLoserFeeder = true;
+    }
+
+    if (!feeder && !match.isThirdPlace && match.round > 1) {
+      const expectedPosition = match.position * 2 + (rivalSide === "away" ? 1 : 0);
+      feeder = allMatches.find(
+        (f) =>
+          f.stage === "playoff" &&
+          !f.isThirdPlace &&
+          sameCategory(f) &&
+          f.round === match.round - 1 &&
+          f.position === expectedPosition,
+      );
+    }
+
+    if (feeder) {
+      const prefix = isLoserFeeder ? "Perdedor" : "Ganador";
+      const feederRoundLabel = roundName(feeder.round, playoffRounds);
+      const sourceLabel = `${prefix} de ${feederRoundLabel}`;
+
+      if (feeder.homeTeamId && feeder.awayTeamId) {
+        const homeName = teamNames.get(feeder.homeTeamId) ?? "Equipo";
+        const awayName = teamNames.get(feeder.awayTeamId) ?? "Equipo";
+        return {
+          rivalName: `${homeName} / ${awayName}`,
+          possibleRivals: [homeName, awayName],
+          rivalSourceLabel: sourceLabel,
+        };
+      }
+
+      const knownId = feeder.homeTeamId ?? feeder.awayTeamId;
+      if (knownId) {
+        const knownName = teamNames.get(knownId) ?? "Equipo";
+        return {
+          rivalName: `${knownName} / A definir`,
+          possibleRivals: [knownName, "A definir"],
+          rivalSourceLabel: sourceLabel,
+        };
+      }
+
+      return {
+        rivalName: "Rival a definir",
+        possibleRivals: null,
+        rivalSourceLabel: sourceLabel,
+      };
+    }
+
+    return {
+      rivalName: "Rival a definir",
+      possibleRivals: null,
+      rivalSourceLabel: null,
+    };
+  }
+
+  if (match.stage === "group" && match.round === 2 && match.groupId) {
+    const feederPos = rivalSide === "home" ? 0 : 1;
+    const feeder = allMatches.find(
+      (f) =>
+        f.stage === "group" &&
+        f.groupId === match.groupId &&
+        f.round === 1 &&
+        f.position === feederPos,
+    );
+    if (feeder && feeder.homeTeamId && feeder.awayTeamId) {
+      const prefix = match.position === 0 ? "Ganador" : "Perdedor";
+      const homeName = teamNames.get(feeder.homeTeamId) ?? "Equipo";
+      const awayName = teamNames.get(feeder.awayTeamId) ?? "Equipo";
+      return {
+        rivalName: `${homeName} / ${awayName}`,
+        possibleRivals: [homeName, awayName],
+        rivalSourceLabel: `${prefix} del cruce previo`,
+      };
+    }
+  }
+
+  return {
+    rivalName: "Rival a definir",
+    possibleRivals: null,
+    rivalSourceLabel: null,
+  };
+}
+
 /** Partidos de un equipo vistos por sus integrantes (rival, horario, resultado desde su lado). */
 export function buildTeamMatches(
   teamId: string,
@@ -242,12 +367,20 @@ export function buildTeamMatches(
   courtNames: Map<string, string>,
   confirmations: ConfirmationView[],
 ) {
-  const rounds = playoffRoundCount(matches);
+  const categoryRoundsMap = new Map<string | null, number>();
+  for (const m of matches) {
+    if (m.stage === "playoff") {
+      const catKey = m.categoryId ?? null;
+      categoryRoundsMap.set(catKey, Math.max(categoryRoundsMap.get(catKey) ?? 0, m.round));
+    }
+  }
+  const globalRounds = playoffRoundCount(matches);
   return matches
     .filter((m) => !m.isBye && (m.homeTeamId === teamId || m.awayTeamId === teamId))
     .sort(compareMatchesChronological)
     .map((m) => {
-      const rivalId = m.homeTeamId === teamId ? m.awayTeamId : m.homeTeamId;
+      const rounds = m.stage === "playoff" ? (categoryRoundsMap.get(m.categoryId ?? null) ?? globalRounds) : globalRounds;
+      const resolved = resolvePendingRival(m, teamId, matches, teamNames, rounds);
       const outcome: "win" | "loss" | "draw" | null = m.isDraw
         ? "draw"
         : m.winnerTeamId
@@ -259,7 +392,9 @@ export function buildTeamMatches(
       return {
         id: m.id,
         section: matchStageLabel(m, groups, rounds),
-        rivalName: rivalId ? (teamNames.get(rivalId) ?? "Equipo") : "A definir",
+        rivalName: resolved.rivalName,
+        possibleRivals: resolved.possibleRivals,
+        rivalSourceLabel: resolved.rivalSourceLabel,
         startsAt: m.startsAt,
         endsAt: m.endsAt,
         courtName: m.courtId ? (courtNames.get(m.courtId) ?? null) : null,
@@ -501,6 +636,144 @@ export function buildProjectedBracket(
   } catch {
     return null;
   }
+}
+
+export type ProjectedNextPlayoffMatch = {
+  stageLabel: string;
+  rivalName: string;
+  possibleRivals: [string, string] | null;
+  rivalSourceLabel: string | null;
+  /** Si el organizador ya creó los placeholders de playoffs (con horario/cancha), referencia al cruce correspondiente. */
+  placeholderMatch: MatchView | null;
+};
+
+/**
+ * Cuando un equipo ya terminó todos sus partidos de fase de grupos y se ubica
+ * en zona de clasificación pero los playoffs todavía no tienen equipos asignados
+ * (ya sea porque no existen filas aún o porque existen placeholders vacíos sin equipos),
+ * proyecta su próximo cruce del cuadro (incluyendo los 2 posibles rivales si
+ * espera al ganador de una ronda previa, como 16avos → Octavos).
+ */
+export function resolveProjectedPlayoffMatch(params: {
+  teamId: string;
+  groups: GroupView[];
+  matches: MatchView[];
+  playoffMatches?: MatchView[];
+  scoring: ScoringConfig;
+  standingsConfig: StandingsConfig;
+  playoffConfig: { qualifiersPerGroup: number; thirdPlace: boolean; advance3FromGroupsOf4?: boolean };
+  teamNames: Map<string, string>;
+  categoryId?: string | null;
+}): ProjectedNextPlayoffMatch | null {
+  const { teamId, groups, matches, playoffMatches = [], scoring, standingsConfig, playoffConfig, teamNames, categoryId } = params;
+  const projected = buildProjectedBracket(
+    groups,
+    matches,
+    scoring,
+    standingsConfig,
+    playoffConfig,
+    teamNames,
+    categoryId,
+  );
+  if (!projected || projected.length === 0) {
+    return {
+      stageLabel: "Playoffs",
+      rivalName: "Rival a definir",
+      possibleRivals: null,
+      rivalSourceLabel: "Esperando definición del cuadro",
+      placeholderMatch: null,
+    };
+  }
+
+  const card = projected.find(
+    (c) => !c.isBye && (c.home?.id === teamId || c.away?.id === teamId),
+  );
+  if (!card) {
+    return {
+      stageLabel: "Playoffs",
+      rivalName: "Rival a definir",
+      possibleRivals: null,
+      rivalSourceLabel: "Esperando definición del cuadro",
+      placeholderMatch: null,
+    };
+  }
+
+  const placeholderMatch =
+    playoffMatches.find(
+      (pm) =>
+        pm.round === card.round &&
+        pm.position === card.position &&
+        Boolean(pm.isThirdPlace) === Boolean(card.isThirdPlace),
+    ) ?? null;
+
+  const totalRounds = projected.reduce((max, c) => Math.max(max, c.round), 1);
+  const stageLabel = card.isThirdPlace ? "3er puesto" : roundName(card.round, totalRounds);
+  const oppSide: "home" | "away" = card.home?.id === teamId ? "away" : "home";
+  const opp = oppSide === "away" ? card.away : card.home;
+
+  if (opp) {
+    if (opp.id && !opp.isProvisional) {
+      return {
+        stageLabel,
+        rivalName: opp.name,
+        possibleRivals: null,
+        rivalSourceLabel: "Cruce proyectado de playoffs",
+        placeholderMatch,
+      };
+    }
+    if (opp.id && opp.isProvisional) {
+      return {
+        stageLabel,
+        rivalName: "Rival a definir",
+        possibleRivals: null,
+        rivalSourceLabel: `Por ahora: ${opp.name}${opp.seedBadge ? ` (${opp.seedBadge})` : ""}`,
+        placeholderMatch,
+      };
+    }
+    return {
+      stageLabel,
+      rivalName: "Rival a definir",
+      possibleRivals: null,
+      rivalSourceLabel: opp.name,
+      placeholderMatch,
+    };
+  }
+
+  // Si el rival es null (ej. pasamos por BYE a Octavos y esperamos al ganador de 16avos)
+  if (!card.isThirdPlace && card.round > 1) {
+    const feederPos = card.position * 2 + (oppSide === "away" ? 1 : 0);
+    const feeder = projected.find(
+      (f) => !f.isThirdPlace && f.round === card.round - 1 && f.position === feederPos,
+    );
+    if (feeder) {
+      const feederRoundLabel = roundName(feeder.round, totalRounds);
+      const sourceLabel = `Ganador de ${feederRoundLabel}`;
+      if (feeder.home && feeder.away && (feeder.home.id || feeder.away.id)) {
+        return {
+          stageLabel,
+          rivalName: `${feeder.home.name} / ${feeder.away.name}`,
+          possibleRivals: [feeder.home.name, feeder.away.name],
+          rivalSourceLabel: sourceLabel,
+          placeholderMatch,
+        };
+      }
+      return {
+        stageLabel,
+        rivalName: "Rival a definir",
+        possibleRivals: null,
+        rivalSourceLabel: sourceLabel,
+        placeholderMatch,
+      };
+    }
+  }
+
+  return {
+    stageLabel,
+    rivalName: "Rival a definir",
+    possibleRivals: null,
+    rivalSourceLabel: "Esperando definición del cuadro",
+    placeholderMatch,
+  };
 }
 
 /** Tarjetas a partir de los partidos de playoff guardados en la base de datos. */

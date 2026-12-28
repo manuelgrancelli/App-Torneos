@@ -73,8 +73,48 @@ describe("buildPlayerProgress", () => {
     expect(progress.group?.position).toBe(1);
     expect(progress.group?.qualifiers).toBe(2);
     expect(progress.record).toEqual({ played: 1, won: 1, lost: 0, drawn: 0 });
-    expect(progress.nextMatch?.match.id).toBe("m2");
+    expect(progress.nextMatch?.match?.id).toBe("m2");
     expect(progress.nextMatch?.rivalName).toBe("Equipo C");
+  });
+
+  it("si terminó sus partidos de grupos y clasifica sin playoffs generados, proyecta su próximo partido", () => {
+    const matches = [
+      match({ id: "m1", homeTeamId: "a", awayTeamId: "b", winnerTeamId: "a", result: win(6, 2), resultStatus: "confirmed" }),
+      match({ id: "m2", round: 2, homeTeamId: "c", awayTeamId: "a", winnerTeamId: "a", result: win(2, 6), resultStatus: "confirmed" }),
+      match({ id: "m3", round: 3, homeTeamId: "b", awayTeamId: "c" }),
+    ];
+    const progress = buildPlayerProgress({ ...base, tournamentStatus: "group_stage", competition: competition(matches) });
+    expect(progress.phase).toBe("groups");
+    expect(progress.group?.position).toBe(1);
+    expect(progress.nextMatch).not.toBeNull();
+    expect(progress.nextMatch?.isProjected).toBe(true);
+    expect(progress.nextMatch?.rivalName).toBe("Rival a definir");
+  });
+
+  it("si existen placeholders vacíos de playoffs (sin equipos asignados aún), proyecta igual el próximo cruce heredando horario", () => {
+    const matches = [
+      match({ id: "m1", homeTeamId: "a", awayTeamId: "b", winnerTeamId: "a", result: win(6, 2), resultStatus: "confirmed" }),
+      match({ id: "m2", round: 2, homeTeamId: "c", awayTeamId: "a", winnerTeamId: "a", result: win(2, 6), resultStatus: "confirmed" }),
+      match({ id: "m3", round: 3, homeTeamId: "b", awayTeamId: "c" }),
+      // Placeholder vacío de Final ya creado por ensurePlayoffBracket con horario programado
+      match({
+        id: "pf-final",
+        stage: "playoff",
+        groupId: null,
+        round: 1,
+        position: 0,
+        homeTeamId: null,
+        awayTeamId: null,
+        startsAt: "2026-10-25T18:00:00.000Z",
+        endsAt: "2026-10-25T19:00:00.000Z",
+      }),
+    ];
+    const progress = buildPlayerProgress({ ...base, tournamentStatus: "group_stage", competition: competition(matches) });
+    expect(progress.nextMatch).not.toBeNull();
+    expect(progress.nextMatch?.isProjected).toBe(true);
+    expect(progress.nextMatch?.label).toBe("Final");
+    expect(progress.nextMatch?.match?.id).toBe("pf-final");
+    expect(progress.nextMatch?.match?.startsAt).toBe("2026-10-25T18:00:00.000Z");
   });
 
   it("marca la eliminación cuando pierde un cruce sin partido de consuelo", () => {

@@ -78,9 +78,12 @@ export function PlayerProgressPanel({ progress, tournamentStatus, timezone, team
   const HeadIcon = head.tone === "gold" ? Crown : head.tone === "bad" ? Flag : head.tone === "good" ? Trophy : LayoutGrid;
 
   const perGroup = progress.playoffConfig.qualifiersPerGroup;
+  const effectivePerGroup = progress.categoryGroups.length === 1 && perGroup < 2 ? 2 : perGroup;
+  const advance3 = progress.playoffConfig.advance3FromGroupsOf4 ?? true;
   const hasBracket = progress.playoffMatches.length > 0;
+  const isBracketPopulated = progress.playoffMatches.some((m) => Boolean(m.homeTeamId || m.awayTeamId));
   const projected =
-    !hasBracket && progress.categoryGroups.length > 0 && tournamentStatus === "group_stage"
+    progress.categoryGroups.length > 0
       ? buildProjectedBracket(
           progress.categoryGroups,
           progress.categoryMatches,
@@ -88,9 +91,11 @@ export function PlayerProgressPanel({ progress, tournamentStatus, timezone, team
           progress.standingsConfig,
           {
             thirdPlace: progress.playoffConfig.thirdPlace,
-            qualifiersPerGroup: progress.categoryGroups.length === 1 && perGroup < 2 ? 2 : perGroup,
+            qualifiersPerGroup: effectivePerGroup,
+            advance3FromGroupsOf4: advance3,
           },
           teamNames,
+          progress.categoryId,
         )
       : null;
 
@@ -145,21 +150,44 @@ export function PlayerProgressPanel({ progress, tournamentStatus, timezone, team
               </dd>
             </div>
             <div className="rounded-xl border bg-muted/20 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">Próximo partido</dt>
+              <dt className="text-xs font-medium text-muted-foreground">
+                Próximo partido{nextMatch ? ` · ${nextMatch.label}` : ""}
+              </dt>
               <dd className="mt-1 space-y-0.5 text-sm">
                 {nextMatch ? (
                   <>
-                    <p className="flex items-center gap-1.5 font-semibold">
-                      <Swords className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                      vs {nextMatch.rivalName}
-                    </p>
+                    {nextMatch.possibleRivals ? (
+                      <div className="space-y-0.5">
+                        <p className="flex items-start gap-1.5 font-semibold">
+                          <Swords className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                          <span>
+                            {nextMatch.possibleRivals[0]}{" "}
+                            <span className="text-xs font-normal text-muted-foreground">o</span>{" "}
+                            {nextMatch.possibleRivals[1]}
+                          </span>
+                        </p>
+                        {nextMatch.rivalSourceLabel ? (
+                          <p className="text-[11px] text-muted-foreground">{nextMatch.rivalSourceLabel}</p>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="space-y-0.5">
+                        <p className="flex items-center gap-1.5 font-semibold">
+                          <Swords className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                          {nextMatch.rivalName === "Rival a definir" ? "Rival a definir" : `vs ${nextMatch.rivalName}`}
+                        </p>
+                        {nextMatch.rivalSourceLabel ? (
+                          <p className="text-[11px] text-muted-foreground">{nextMatch.rivalSourceLabel}</p>
+                        ) : null}
+                      </div>
+                    )}
                     <p className="flex items-center gap-1 text-xs text-muted-foreground">
                       <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
-                      {nextMatch.match.startsAt
+                      {nextMatch.match?.startsAt
                         ? formatInTimeZone(nextMatch.match.startsAt, timezone, "EEEE d/M · HH:mm")
                         : "Horario a confirmar"}
                     </p>
-                    {nextMatch.match.courtId && courtNames.get(nextMatch.match.courtId) ? (
+                    {nextMatch.match?.courtId && courtNames.get(nextMatch.match.courtId) ? (
                       <p className="flex items-center gap-1 text-xs text-muted-foreground">
                         <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
                         {courtNames.get(nextMatch.match.courtId)}
@@ -206,14 +234,14 @@ export function PlayerProgressPanel({ progress, tournamentStatus, timezone, team
                 <div className="flex items-center gap-2">
                   <Network className="size-4 text-primary shrink-0" aria-hidden="true" />
                   <h2 className="text-base font-semibold text-foreground truncate">Cuadro de playoffs</h2>
-                  {!hasBracket ? (
+                  {!isBracketPopulated ? (
                     <span className="text-[11px] font-medium rounded-full bg-primary/10 text-primary px-2 py-0.5 border border-primary/20 shrink-0">
                       Proyectado
                     </span>
                   ) : null}
                 </div>
                 <p className="text-xs text-muted-foreground line-clamp-1">
-                  {!hasBracket
+                  {!isBracketPopulated
                     ? "Proyectado con las posiciones de grupos. Tocá para ver cómo quedan los cruces."
                     : "Tocá para desplegar los cruces y llaves de playoffs."}
                 </p>
@@ -237,8 +265,11 @@ export function PlayerProgressPanel({ progress, tournamentStatus, timezone, team
                           progress.categoryMatches,
                           progress.scoring,
                           progress.standingsConfig,
-                          perGroup,
+                          effectivePerGroup,
+                          advance3,
                         ),
+                        progress.categoryId,
+                        projected,
                       )
                     : (projected ?? [])
                 }

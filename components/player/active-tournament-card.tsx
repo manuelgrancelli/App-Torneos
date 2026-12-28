@@ -82,8 +82,15 @@ export function ActiveTournamentCard({ participation, nextMatch }: Props) {
               ) : null}
             </div>
             <p className="font-semibold text-foreground text-sm sm:text-base truncate">
-              vs {nextMatch.rivalName}
+              {nextMatch.possibleRivals
+                ? `Posible rival: ${nextMatch.possibleRivals[0]} o ${nextMatch.possibleRivals[1]}`
+                : nextMatch.rivalName === "Rival a definir"
+                  ? "Rival a definir"
+                  : `vs ${nextMatch.rivalName}`}
             </p>
+            {nextMatch.rivalSourceLabel ? (
+              <p className="text-[11px] text-muted-foreground truncate">{nextMatch.rivalSourceLabel}</p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-0.5">
               <span className="inline-flex items-center gap-1.5 font-medium">
                 <CalendarClock className="size-3.5 text-primary/80" aria-hidden="true" />

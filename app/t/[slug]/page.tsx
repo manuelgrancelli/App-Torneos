@@ -19,7 +19,6 @@ import { type FixtureItem, PublicFixture } from "@/components/public/public-fixt
 import { ViewTabs } from "@/components/public/view-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge, SportBadge } from "@/components/tournaments/status-badge";
-import { TournamentBanner } from "@/components/tournaments/tournament-banner";
 import { Badge } from "@/components/ui/badge";
 import { TeamShield } from "@/components/teams/team-shield";
 import {
@@ -200,15 +199,6 @@ export default async function PublicTournamentPage({ params, searchParams }: Pag
           </div>
         ) : null}
 
-        {tournament.bannerUrl ? (
-          <section aria-label="Afiche oficial del torneo">
-            <TournamentBanner
-              src={tournament.bannerUrl}
-              alt={`Afiche de ${tournament.name}`}
-            />
-          </section>
-        ) : null}
-
         <AmericanDashboard
           tournamentId={tournament.id}
           tournamentName={tournament.name}
@@ -348,17 +338,6 @@ export default async function PublicTournamentPage({ params, searchParams }: Pag
         </div>
       ) : null}
 
-      {tournament.bannerUrl ? (
-        <section aria-label="Afiche oficial del torneo">
-          <TournamentBanner
-            src={tournament.bannerUrl}
-            alt={`Afiche de ${tournament.name}`}
-            tournamentName={tournament.name}
-            priority
-          />
-        </section>
-      ) : null}
-
       {view === null ? (
         <RegistrationView tournament={tournament} categoryNames={categoryNames} />
       ) : (
@@ -439,60 +418,87 @@ export default async function PublicTournamentPage({ params, searchParams }: Pag
           ) : null}
 
           {view === "cuadro" ? (
-            playoffMatches.length > 0 ? (
-              <BracketView
-                cards={cardsFromMatches(
-                  playoffMatches,
-                  teamNames,
-                  courtNames,
-                  buildTeamSeedMap(
-                    filteredGroups,
-                    filteredMatches,
-                    activeCategory?.scoringConfig ?? tournament.scoringConfig,
-                    activeCategory?.standingsConfig ?? tournament.standingsConfig,
-                    filteredGroups.length === 1 &&
-                      (activeCategory?.playoffConfig?.qualifiersPerGroup ?? tournament.playoffConfig.qualifiersPerGroup) < 2
-                      ? 2
-                      : (activeCategory?.playoffConfig?.qualifiersPerGroup ?? tournament.playoffConfig.qualifiersPerGroup),
-                  ),
-                  activeCategory?.id ?? null,
-                )}
-                timezone={timezone}
-              />
-            ) : filteredGroups.length >= 1 ? (
-              <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  Cuadro proyectado según las posiciones actuales de la fase de grupos {activeCategory ? `(${activeCategory.name})` : ""}.
-                </p>
-                <BracketView
-                  cards={
-                    buildProjectedBracket(
+            (() => {
+              const catScoring = activeCategory?.scoringConfig ?? tournament.scoringConfig;
+              const catStandings = activeCategory?.standingsConfig ?? tournament.standingsConfig;
+              const catPlayoff = activeCategory?.playoffConfig ?? tournament.playoffConfig;
+              const rawQualifiers = catPlayoff.qualifiersPerGroup;
+              const effectiveQualifiers =
+                filteredGroups.length === 1 && rawQualifiers < 2 ? 2 : rawQualifiers;
+              const advance3 = catPlayoff.advance3FromGroupsOf4 ?? true;
+
+              const projectedCards =
+                filteredGroups.length >= 1
+                  ? buildProjectedBracket(
                       filteredGroups,
                       filteredMatches,
-                      activeCategory?.scoringConfig ?? tournament.scoringConfig,
-                      activeCategory?.standingsConfig ?? tournament.standingsConfig,
+                      catScoring,
+                      catStandings,
                       {
-                        thirdPlace: activeCategory?.playoffConfig?.thirdPlace ?? tournament.playoffConfig.thirdPlace,
-                        qualifiersPerGroup:
-                          filteredGroups.length === 1 &&
-                          (activeCategory?.playoffConfig?.qualifiersPerGroup ?? tournament.playoffConfig.qualifiersPerGroup) < 2
-                            ? 2
-                            : (activeCategory?.playoffConfig?.qualifiersPerGroup ?? tournament.playoffConfig.qualifiersPerGroup),
+                        thirdPlace: catPlayoff.thirdPlace,
+                        qualifiersPerGroup: effectiveQualifiers,
+                        advance3FromGroupsOf4: advance3,
                       },
                       teamNames,
                       activeCategory?.id ?? null,
-                    ) ?? []
+                    )
+                  : null;
+
+              if (playoffMatches.length > 0) {
+                const seedMap = buildTeamSeedMap(
+                  filteredGroups,
+                  filteredMatches,
+                  catScoring,
+                  catStandings,
+                  effectiveQualifiers,
+                  advance3,
+                );
+                const isProjectedOnly = !playoffMatches.some((m) => m.homeTeamId || m.awayTeamId);
+                return (
+                  <div className="space-y-3">
+                    {isProjectedOnly && projectedCards ? (
+                      <p className="text-xs text-muted-foreground">
+                        Cuadro proyectado según las posiciones actuales de la fase de grupos {activeCategory ? `(${activeCategory.name})` : ""}.
+                      </p>
+                    ) : null}
+                    <BracketView
+                      cards={cardsFromMatches(
+                        playoffMatches,
+                        teamNames,
+                        courtNames,
+                        seedMap,
+                        activeCategory?.id ?? null,
+                        projectedCards,
+                      )}
+                      timezone={timezone}
+                    />
+                  </div>
+                );
+              }
+
+              if (projectedCards && projectedCards.length > 0) {
+                return (
+                  <div className="space-y-3">
+                    <p className="text-xs text-muted-foreground">
+                      Cuadro proyectado según las posiciones actuales de la fase de grupos {activeCategory ? `(${activeCategory.name})` : ""}.
+                    </p>
+                    <BracketView cards={projectedCards} timezone={timezone} />
+                  </div>
+                );
+              }
+
+              return (
+                <EmptyState
+                  icon={LayoutGrid}
+                  title="El cuadro aún no está disponible"
+                  description={
+                    hasCategories
+                      ? `Se proyectará al armar los grupos de "${activeCategory?.name}".`
+                      : "El cuadro de playoffs se definirá al armar los grupos."
                   }
-                  timezone={timezone}
                 />
-              </div>
-            ) : (
-              <EmptyState
-                icon={LayoutGrid}
-                title="El cuadro aún no está disponible"
-                description={hasCategories ? `Se proyectará al armar los grupos de "${activeCategory?.name}".` : "El cuadro de playoffs se definirá al armar los grupos."}
-              />
-            )
+              );
+            })()
           ) : null}
         </div>
       )}

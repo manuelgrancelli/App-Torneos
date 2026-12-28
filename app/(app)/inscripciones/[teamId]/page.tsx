@@ -14,7 +14,6 @@ import { TeamInviteCard } from "@/components/registration/team-invite-card";
 import { TeamPaymentCard } from "@/components/payments/team-payment-card";
 import { TeamShield } from "@/components/teams/team-shield";
 import { StatusBadge, TeamStatusBadge, SportBadge } from "@/components/tournaments/status-badge";
-import { TournamentBanner } from "@/components/tournaments/tournament-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -136,16 +135,6 @@ export default async function TeamPage({ params }: PageProps<"/inscripciones/[te
             Ver tabla de posiciones &rarr;
           </Link>
         </div>
-      ) : null}
-
-      {tournament.bannerUrl ? (
-        <section aria-label="Afiche oficial del torneo">
-          <TournamentBanner
-            src={tournament.bannerUrl}
-            alt={`Afiche de ${tournament.name}`}
-            tournamentName={tournament.name}
-          />
-        </section>
       ) : null}
 
       {team.status === "pending" ? (

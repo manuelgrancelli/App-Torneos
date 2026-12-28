@@ -2,7 +2,14 @@ import type { Competition, GroupView, MatchView } from "@/lib/data/competition";
 import type { PlayoffConfig } from "@/lib/domain/bracket";
 import type { ScoringConfig } from "@/lib/domain/scoring";
 import type { StandingRow, StandingsConfig } from "@/lib/domain/standings";
-import { compareMatchesChronological, groupStandings, matchStageLabel, playoffRoundCount } from "@/lib/competition-view";
+import {
+  compareMatchesChronological,
+  groupStandings,
+  matchStageLabel,
+  playoffRoundCount,
+  resolvePendingRival,
+  resolveProjectedPlayoffMatch,
+} from "@/lib/competition-view";
 
 /**
  * Progreso de un equipo en su torneo, visto por sus integrantes (D-122).
@@ -29,7 +36,14 @@ export type PlayerProgress = {
   scoring: ScoringConfig;
   group: PlayerGroupProgress | null;
   record: { played: number; won: number; lost: number; drawn: number };
-  nextMatch: { match: MatchView; label: string; rivalName: string } | null;
+  nextMatch: {
+    match: MatchView | null;
+    label: string;
+    rivalName: string;
+    possibleRivals: [string, string] | null;
+    rivalSourceLabel: string | null;
+    isProjected?: boolean;
+  } | null;
   /** Ronda en la que quedó eliminado ("Cuartos de final"), si corresponde. */
   eliminatedAt: string | null;
   /** Partidos de playoffs de la categoría del equipo (para dibujar el cuadro). */
@@ -138,15 +152,18 @@ export function buildPlayerProgress(input: PlayerProgressInput): PlayerProgress 
   const rounds = playoffRoundCount(categoryMatches);
   const pending = mine.filter((m) => !m.winnerTeamId && !m.isDraw).sort(compareMatchesChronological);
   const next = pending[0];
-  const nextMatch = next
-    ? {
-        match: next,
-        label: matchStageLabel(next, categoryGroups, rounds),
-        rivalName: (() => {
-          const rivalId = next.homeTeamId === teamId ? next.awayTeamId : next.homeTeamId;
-          return rivalId ? (teamNames.get(rivalId) ?? "Equipo") : "A definir";
-        })(),
-      }
+  let nextMatch: PlayerProgress["nextMatch"] = next
+    ? (() => {
+        const resolved = resolvePendingRival(next, teamId, categoryMatches, teamNames, rounds);
+        return {
+          match: next,
+          label: matchStageLabel(next, categoryGroups, rounds),
+          rivalName: resolved.rivalName,
+          possibleRivals: resolved.possibleRivals,
+          rivalSourceLabel: resolved.rivalSourceLabel,
+          isProjected: false,
+        };
+      })()
     : null;
 
   // Eliminación: perdió un cruce sin partido de consuelo, o el cuadro ya existe y no lo incluye.
@@ -165,6 +182,93 @@ export function buildPlayerProgress(input: PlayerProgressInput): PlayerProgress 
   const outInGroups = groupsDone && bracketSettled && !inBracket;
 
   const championId = category?.championTeamId ?? input.championTeamId;
+  const effectiveStatus =
+    category?.status === "group_stage" || category?.status === "playoffs" || category?.status === "finished"
+      ? category.status
+      : input.tournamentStatus;
+  const isCompetitionActive =
+    effectiveStatus === "group_stage" ||
+    effectiveStatus === "playoffs" ||
+    (effectiveStatus === "registration_open" && categoryMatches.length > 0);
+  const playoffPopulated = playoffMatches.some((m) => Boolean(m.homeTeamId || m.awayTeamId));
+
+  // Caso A: Si ya terminó sus partidos de grupos, está en zona de clasificación y el cuadro
+  // de playoffs todavía no tiene equipos asignados (no existe aún o solo tiene placeholders vacíos),
+  // proyectamos su próximo partido (con "Rival a definir" o los 2 posibles rivales).
+  if (
+    !nextMatch &&
+    !knockout &&
+    !outInGroups &&
+    championId !== teamId &&
+    isCompetitionActive &&
+    !playoffPopulated &&
+    group &&
+    group.position !== null &&
+    group.position <= group.qualifiers
+  ) {
+    const myGroupMatches = categoryMatches.filter(
+      (m) => m.stage === "group" && !m.isBye && (m.homeTeamId === teamId || m.awayTeamId === teamId),
+    );
+    const finishedMyGroup =
+      myGroupMatches.length > 0 && myGroupMatches.every((m) => m.winnerTeamId || m.isDraw);
+    if (finishedMyGroup) {
+      const projected = resolveProjectedPlayoffMatch({
+        teamId,
+        groups: categoryGroups,
+        matches: categoryMatches,
+        playoffMatches,
+        scoring,
+        standingsConfig,
+        playoffConfig,
+        teamNames,
+        categoryId,
+      });
+      if (projected) {
+        nextMatch = {
+          match: projected.placeholderMatch,
+          label: projected.stageLabel,
+          rivalName: projected.rivalName,
+          possibleRivals: projected.possibleRivals,
+          rivalSourceLabel: projected.rivalSourceLabel,
+          isProjected: true,
+        };
+      }
+    }
+  }
+
+  // Caso B: Si el cuadro ya está poblado y el equipo pasó por BYE o ganó un cruce pero su
+  // partido siguiente todavía no lo tiene asignado (ej. sincronización pendiente), resolverlo igual.
+  if (
+    !nextMatch &&
+    !knockout &&
+    championId !== teamId &&
+    playoffPopulated
+  ) {
+    const advancingMatch = playoffMatches.find(
+      (m) =>
+        m.nextMatchId &&
+        ((m.isBye && (m.homeTeamId === teamId || m.awayTeamId === teamId)) || m.winnerTeamId === teamId),
+    );
+    const targetMatch = advancingMatch?.nextMatchId
+      ? playoffMatches.find((m) => m.id === advancingMatch.nextMatchId && !m.winnerTeamId && !m.isDraw)
+      : undefined;
+    if (targetMatch && targetMatch.homeTeamId !== teamId && targetMatch.awayTeamId !== teamId) {
+      const virtualTarget: MatchView = {
+        ...targetMatch,
+        homeTeamId: advancingMatch?.nextMatchSide === "home" ? teamId : targetMatch.homeTeamId,
+        awayTeamId: advancingMatch?.nextMatchSide === "away" ? teamId : targetMatch.awayTeamId,
+      };
+      const resolved = resolvePendingRival(virtualTarget, teamId, categoryMatches, teamNames, rounds);
+      nextMatch = {
+        match: targetMatch,
+        label: matchStageLabel(targetMatch, categoryGroups, rounds),
+        rivalName: resolved.rivalName,
+        possibleRivals: resolved.possibleRivals,
+        rivalSourceLabel: resolved.rivalSourceLabel,
+        isProjected: false,
+      };
+    }
+  }
 
   let phase: PlayerPhase;
   if (championId === teamId) phase = "champion";
