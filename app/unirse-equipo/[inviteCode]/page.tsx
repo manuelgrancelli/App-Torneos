@@ -58,14 +58,15 @@ export default async function JoinTeamPage({ params }: Props) {
     );
   }
 
-  // Verificar si la inscripción sigue abierta
-  if (team.tournament_status !== "registration_open") {
+  // Verificar si la inscripción sigue abierta (respetando la categoría si existe)
+  const effectiveStatus = team.category_status ?? team.tournament_status;
+  if (effectiveStatus !== "registration_open") {
     return (
       <main className="mx-auto flex w-full max-w-lg flex-1 items-center px-4 py-12">
         <EmptyState
           icon={Lock}
           title="La inscripción ya cerró"
-          description={`La inscripción para ${team.tournament_name} ya finalizó. No es posible sumarse al equipo en este momento.`}
+          description={`La inscripción para ${team.category_name ? `${team.tournament_name} (${team.category_name})` : team.tournament_name} ya finalizó. No es posible sumarse al equipo en este momento.`}
           action={
             <Button asChild variant="outline">
               <Link href={`/t/${team.tournament_slug}`}>Ver torneo</Link>
@@ -76,24 +77,33 @@ export default async function JoinTeamPage({ params }: Props) {
     );
   }
 
-  // Consultar si el usuario actual ya está registrado en este equipo o en otro del mismo torneo
+  // Consultar si el usuario actual ya está registrado en este equipo o en otro de la MISMA categoría
   let userInThisTeam = false;
   let userInOtherTeam = false;
 
   if (user) {
     const { data: existingMemberships } = await supabase
       .from("team_members")
-      .select("team_id, tournament_id")
+      .select("team_id, tournament_id, teams!inner(category_id)")
       .eq("tournament_id", team.tournament_id)
       .or(`user_id.eq.${user.id},email.eq.${user.email.toLowerCase().trim()}`);
 
-    if (existingMemberships && existingMemberships.length > 0) {
-      userInThisTeam = existingMemberships.some((m) => m.team_id === team.team_id);
-      userInOtherTeam = !userInThisTeam;
+    const typedMemberships = (existingMemberships ?? []) as Array<{
+      team_id: string;
+      teams: { category_id: string | null } | null;
+    }>;
+
+    if (typedMemberships.length > 0) {
+      userInThisTeam = typedMemberships.some((m) => m.team_id === team.team_id);
+      const teamCategoryId: string | null = team.category_id ?? null;
+      userInOtherTeam =
+        !userInThisTeam &&
+        typedMemberships.some((m) => (m.teams?.category_id ?? null) === teamCategoryId);
     }
   }
 
-  const isFull = team.members_count >= team.max_team_size;
+  const unclaimedSlots: number = Number(team.unclaimed_slots_count ?? 0);
+  const isFull = team.members_count >= team.max_team_size && unclaimedSlots === 0;
   const loginUrl = `/login?next=${encodeURIComponent(`/unirse-equipo/${inviteCode}`)}`;
   const registerUrl = `/registro?next=${encodeURIComponent(`/unirse-equipo/${inviteCode}`)}`;
 
@@ -182,7 +192,9 @@ export default async function JoinTeamPage({ params }: Props) {
             </div>
           ) : userInOtherTeam ? (
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-950 dark:text-amber-200 text-center">
-              Ya estás inscripto en otro equipo de este torneo.
+              {team.category_name
+                ? `Ya estás inscripto en otro equipo de la categoría ${team.category_name}.`
+                : "Ya estás inscripto en otro equipo de este torneo."}
             </div>
           ) : isFull ? (
             <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-950 dark:text-red-200 text-center">

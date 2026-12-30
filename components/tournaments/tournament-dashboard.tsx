@@ -218,7 +218,7 @@ export function TournamentDashboard({
             onClick={() => setIsOrganizedOpen((prev) => !prev)}
             aria-expanded={effectiveOrganizedOpen}
             aria-controls="organizo-panel"
-            className="flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
@@ -261,14 +261,14 @@ export function TournamentDashboard({
           {effectiveOrganizedOpen && (
             <div
               id="organizo-panel"
-              className="border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/30 p-3.5 sm:p-4"
+              className="border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/30 p-3 sm:p-3.5"
             >
               {filteredActiveOrganized.length === 0 ? (
                 <p className="py-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
                   Todavía no organizás ningún torneo.
                 </p>
               ) : (
-                <div className={filteredActiveOrganized.length === 1 ? "max-w-2xl" : "grid grid-cols-1 md:grid-cols-2 gap-4"}>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {filteredActiveOrganized.map((tournament) => (
                     <OrganizedTournamentCard
                       key={tournament.id}
@@ -293,7 +293,7 @@ export function TournamentDashboard({
             onClick={() => setIsParticipatingOpen((prev) => !prev)}
             aria-expanded={effectiveParticipatingOpen}
             aria-controls="participo-panel"
-            className="flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
@@ -336,14 +336,14 @@ export function TournamentDashboard({
           {effectiveParticipatingOpen && (
             <div
               id="participo-panel"
-              className="border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/30 p-3.5 sm:p-4"
+              className="border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/30 p-3 sm:p-3.5"
             >
               {filteredParticipations.length === 0 ? (
                 <p className="py-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
                   Todavía no estás inscripto en ningún torneo.
                 </p>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {filteredParticipations.map((participation) => (
                     <ParticipationCard
                       key={participation.teamId}

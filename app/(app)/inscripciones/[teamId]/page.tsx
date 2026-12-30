@@ -37,10 +37,13 @@ export default async function TeamPage({ params }: PageProps<"/inscripciones/[te
   if (!team) notFound();
 
   const { tournament } = team;
-  const registrationOpen = tournament.status === "registration_open";
+  const effectiveStatus = team.category?.status ?? tournament.status;
+  const registrationOpen = effectiveStatus === "registration_open";
   const noun = teamNoun(tournament.minTeamSize, false, tournament.sportName);
-  const pendingMembers = team.members.filter((m) => !m.userId).length;
-  const started = !["draft", "registration_open"].includes(tournament.status);
+  // Solo contar como "pendiente de aceptar invitación" a los integrantes que tienen email cargado
+  const pendingMembers = team.members.filter((m) => m.role === "player" && !m.userId && Boolean(m.email)).length;
+  const unclaimedSlots = team.members.filter((m) => m.role === "player" && !m.userId && !m.email).length;
+  const started = !["draft", "registration_open"].includes(effectiveStatus);
   const competition = started ? await getCompetition(tournament.id) : null;
   // Progreso del equipo (D-122). Antes de los grupos alcanza con una competencia vacía.
   const emptyCompetition: Competition = {
@@ -52,7 +55,7 @@ export default async function TeamPage({ params }: PageProps<"/inscripciones/[te
   };
   const progress = buildPlayerProgress({
     teamId: team.id,
-    tournamentStatus: tournament.status,
+    tournamentStatus: effectiveStatus,
     championTeamId: tournament.championTeamId,
     competition: competition ?? emptyCompetition,
     scoring: tournament.scoringConfig,
@@ -82,6 +85,11 @@ export default async function TeamPage({ params }: PageProps<"/inscripciones/[te
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-foreground">{tournament.name}</span>
           <SportBadge sport={tournament.sportName} />
+          {team.category ? (
+            <Badge variant="outline" className="text-xs">
+              {team.category.name}
+            </Badge>
+          ) : null}
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -96,7 +104,7 @@ export default async function TeamPage({ params }: PageProps<"/inscripciones/[te
                   <CalendarDays className="size-4" aria-hidden="true" />
                   {formatDateRange(tournament.startsOn, tournament.endsOn)}
                 </span>
-                <StatusBadge status={tournament.status} />
+                <StatusBadge status={effectiveStatus} />
               </p>
             </div>
           </div>
@@ -162,7 +170,7 @@ export default async function TeamPage({ params }: PageProps<"/inscripciones/[te
 
       <PlayerProgressPanel
         progress={progress}
-        tournamentStatus={tournament.status}
+        tournamentStatus={effectiveStatus}
         timezone={tournament.timezone}
         teamNames={teamNames}
         teamMembers={teamMembers}
@@ -264,7 +272,8 @@ export default async function TeamPage({ params }: PageProps<"/inscripciones/[te
             {team.isCaptain && registrationOpen ? (
               <AddMemberInline
                 teamId={team.id}
-                isFull={team.members.length >= tournament.maxTeamSize}
+                isFull={team.members.length >= tournament.maxTeamSize && unclaimedSlots === 0}
+                hasUnclaimedSlot={team.members.length >= tournament.maxTeamSize && unclaimedSlots > 0}
               />
             ) : null}
 
@@ -308,7 +317,7 @@ export default async function TeamPage({ params }: PageProps<"/inscripciones/[te
               </CardTitle>
               <CardDescription>
                 {registrationOpen
-                  ? "Marcá todas las franjas en las que pueden jugar. Con eso se arman los horarios de los partidos."
+                  ? "Pre-marcamos todas las franjas como disponibles. Desmarcá los horarios en los que NO puedan jugar para armar el fixture."
                   : "La inscripción cerró: la disponibilidad ya no se puede cambiar."}
               </CardDescription>
             </CardHeader>

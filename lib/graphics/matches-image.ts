@@ -179,16 +179,15 @@ function renderStoryFormat(
   const displayTitle = truncateText(ctx, tournamentName.toUpperCase(), headerContentWidth - 40);
   ctx.fillText(displayTitle, width / 2, titleBoxY + titleBoxHeight / 2);
 
-  // Cinta roja de categoría / horarios
+  // Cinta negra de categoría / horarios con letras en blanco
   const bannerY = titleBoxY + titleBoxHeight + 14;
   const bannerHeight = 56;
   drawRoundedRect(ctx, headerX, bannerY, headerContentWidth, bannerHeight, 12);
-  const bannerGrad = ctx.createLinearGradient(headerX, 0, headerX + headerContentWidth, 0);
-  bannerGrad.addColorStop(0, "#dc2626");
-  bannerGrad.addColorStop(0.5, "#ef4444");
-  bannerGrad.addColorStop(1, "#dc2626");
-  ctx.fillStyle = bannerGrad;
+  ctx.fillStyle = "#09090b";
   ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
 
   const categoryText = categoryName
     ? `HORARIOS Y PARTIDOS · ${categoryName.toUpperCase()}`

@@ -12,9 +12,10 @@ import { Spinner } from "@/components/ui/spinner";
 type AddMemberInlineProps = {
   teamId: string;
   isFull: boolean;
+  hasUnclaimedSlot?: boolean;
 };
 
-export function AddMemberInline({ teamId, isFull }: AddMemberInlineProps) {
+export function AddMemberInline({ teamId, isFull, hasUnclaimedSlot = false }: AddMemberInlineProps) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -24,6 +25,10 @@ export function AddMemberInline({ teamId, isFull }: AddMemberInlineProps) {
     e.preventDefault();
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
+    if (hasUnclaimedSlot && !cleanEmail) {
+      toast.error("Ingresá el email de tu compañero para vincular su cuenta.");
+      return;
+    }
     if (!cleanName && !cleanEmail) {
       toast.error("Ingresá el nombre o el correo del jugador.");
       return;
@@ -54,22 +59,24 @@ export function AddMemberInline({ teamId, isFull }: AddMemberInlineProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-2 pt-2 border-t border-border/60">
       <label className="text-xs font-semibold text-foreground block">
-        Agregar jugador al plantel
+        {hasUnclaimedSlot ? "Vincular cuenta de tu compañero por email" : "Agregar jugador al plantel"}
       </label>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <Input
-          type="text"
-          placeholder="Nombre y apellido"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          disabled={isPending}
-          className="h-8 text-xs bg-background"
-        />
-        <div className="flex gap-1.5">
+      <div className={hasUnclaimedSlot ? "flex gap-1.5" : "grid grid-cols-1 sm:grid-cols-2 gap-2"}>
+        {!hasUnclaimedSlot ? (
+          <Input
+            type="text"
+            placeholder="Nombre y apellido"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            disabled={isPending}
+            className="h-8 text-xs bg-background"
+          />
+        ) : null}
+        <div className="flex gap-1.5 flex-1">
           <Input
             type="email"
             inputMode="email"
-            placeholder="Email (opcional)"
+            placeholder={hasUnclaimedSlot ? "Email de tu compañero" : "Email (opcional)"}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             disabled={isPending}
@@ -78,16 +85,18 @@ export function AddMemberInline({ teamId, isFull }: AddMemberInlineProps) {
           <Button
             type="submit"
             size="sm"
-            disabled={isPending || (!name.trim() && !email.trim())}
+            disabled={isPending || (hasUnclaimedSlot ? !email.trim() : !name.trim() && !email.trim())}
             className="h-8 text-xs shrink-0 gap-1.5"
           >
             {isPending ? <Spinner className="size-3.5" /> : <UserPlus className="size-3.5" />}
-            <span>Agregar</span>
+            <span>{hasUnclaimedSlot ? "Vincular" : "Agregar"}</span>
           </Button>
         </div>
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Podés cargarlo con su nombre, o sumar su email para que vincule su cuenta.
+        {hasUnclaimedSlot
+          ? "También podés pasarle el enlace de invitación de arriba para que se una solo."
+          : "Podés cargarlo con su nombre, o sumar su email para que vincule su cuenta."}
       </p>
     </form>
   );

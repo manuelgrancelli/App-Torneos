@@ -41,6 +41,11 @@ export type MemberTeam = {
   logoUrl: string | null;
   inviteCode: string | null;
   isCaptain: boolean;
+  category: {
+    id: string;
+    name: string;
+    status: TournamentStatus;
+  } | null;
   members: TeamMemberView[];
   availability: string[];
   tournament: {
@@ -95,7 +100,7 @@ export const getTeamForMember = cache(async (teamId: string, userId: string): Pr
   const { data: team, error } = await (supabase as any)
     .from("teams")
     .select(
-      "*, team_members(id, email, display_name, user_id, role, profiles(full_name)), team_availability(slot_id), tournaments!teams_tournament_id_fkey(*, circuits(id, name, slug), sports(name, min_team_size, max_team_size))",
+      "*, tournament_categories(id, name, status), team_members(id, email, display_name, user_id, role, profiles(full_name)), team_availability(slot_id), tournaments!teams_tournament_id_fkey(*, circuits(id, name, slug), sports(name, min_team_size, max_team_size))",
     )
     .eq("id", teamId)
     .maybeSingle();
@@ -129,6 +134,13 @@ export const getTeamForMember = cache(async (teamId: string, userId: string): Pr
     logoUrl: (team.logo_url as string | null) ?? null,
     inviteCode: (team.invite_code as string | null) ?? null,
     isCaptain: team.captain_id === userId,
+    category: team.tournament_categories
+      ? {
+          id: team.tournament_categories.id,
+          name: team.tournament_categories.name,
+          status: team.tournament_categories.status as TournamentStatus,
+        }
+      : null,
     members: (team.team_members as any[])
       .map(toMember)
       .sort((a: TeamMemberView, b: TeamMemberView) =>

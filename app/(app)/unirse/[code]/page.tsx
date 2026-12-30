@@ -69,6 +69,7 @@ export default async function JoinTournamentPage({ params }: PageProps<"/unirse/
   const paymentConfig = extractTournamentPaymentConfig(tourExtra.data);
 
   let myAmericanParticipant: { id: string; display_name: string } | null = null;
+  let myTeamsInTournament: Array<{ teamId: string; teamName: string; categoryId: string | null }> = [];
   if (isAmerican) {
     const { data: pData } = await supabase
       .from("american_participants" as any)
@@ -77,6 +78,27 @@ export default async function JoinTournamentPage({ params }: PageProps<"/unirse/
       .or(`user_id.eq.${user.id},email.eq.${user.email.toLowerCase()}`)
       .maybeSingle();
     myAmericanParticipant = (pData as any) ?? null;
+  } else {
+    const { data: myTeamRows } = await supabase
+      .from("team_members")
+      .select("team_id, teams!inner(id, name, category_id)")
+      .eq("tournament_id", tournament.tournament_id)
+      .or(`user_id.eq.${user.id},email.eq.${user.email.toLowerCase()}`);
+
+    const seenTeamIds = new Set<string>();
+    for (const row of (myTeamRows ?? []) as Array<{
+      team_id: string;
+      teams: { id: string; name: string; category_id: string | null } | null;
+    }>) {
+      if (row.teams && !seenTeamIds.has(row.teams.id)) {
+        seenTeamIds.add(row.teams.id);
+        myTeamsInTournament.push({
+          teamId: row.teams.id,
+          teamName: row.teams.name,
+          categoryId: row.teams.category_id,
+        });
+      }
+    }
   }
 
   const normalizedScoring = normalizeScoringConfig(tourExtra.data?.scoring_config);
@@ -92,21 +114,38 @@ export default async function JoinTournamentPage({ params }: PageProps<"/unirse/
   const noun = teamNoun(minTeamSize, false, tournament.sport_id);
   const isFootball = tournament.sport_id.toLowerCase().includes("futbol");
   const hasCategories = categories.length > 0;
+  const registeredCategoryIds = new Set(
+    myTeamsInTournament.map((t) => t.categoryId).filter((id): id is string => Boolean(id)),
+  );
+  const anyCategoryOpen = hasCategories
+    ? categories.some((c) => c.status === "registration_open")
+    : false;
   const anyCategoryAvailable = hasCategories
     ? categories.some(
         (c) =>
           c.status === "registration_open" &&
-          (c.maxTeams === null || c.approvedTeamsCount < c.maxTeams)
+          !registeredCategoryIds.has(c.id) &&
+          (c.maxTeams === null || c.approvedTeamsCount < c.maxTeams),
       )
     : false;
+  const allOpenCategoriesJoined =
+    hasCategories &&
+    myTeamsInTournament.length > 0 &&
+    categories
+      .filter((c) => c.status === "registration_open")
+      .every((c) => registeredCategoryIds.has(c.id));
   const full = hasCategories
     ? !anyCategoryAvailable
     : tournament.approved_teams >= tournament.max_teams;
+  const canJoinAnotherCategory = hasCategories && anyCategoryAvailable;
+  const registrationClosed = hasCategories
+    ? !anyCategoryOpen
+    : tournament.status !== "registration_open";
 
   return (
     <div className="mx-auto w-full max-w-md sm:max-w-lg space-y-3.5 min-w-0 overflow-x-hidden">
       {/* Afiche / Flyer de reglas oficial del torneo (solo mientras se inscribe) */}
-      {bannerUrl && !myAmericanParticipant && !tournament.my_team_id ? (
+      {bannerUrl && !myAmericanParticipant && (!tournament.my_team_id || canJoinAnotherCategory) ? (
         <section aria-label="Flyer oficial y reglas del torneo" className="space-y-1">
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -204,18 +243,37 @@ export default async function JoinTournamentPage({ params }: PageProps<"/unirse/
             paymentConfig={paymentConfig}
           />
         )
-      ) : tournament.my_team_id ? (
+      ) : (!hasCategories && tournament.my_team_id) || allOpenCategoriesJoined ? (
         <EmptyState
           icon={CircleCheck}
-          title="Ya estás inscripto en este torneo"
-          description="Desde tu inscripción podés ver el estado, el equipo y marcar tu disponibilidad."
+          title={
+            hasCategories
+              ? "Ya estás inscripto en las categorías abiertas de este torneo"
+              : "Ya estás inscripto en este torneo"
+          }
+          description="Desde tu inscripción podés ver el estado, el equipo y ajustar tu disponibilidad."
           action={
-            <Button asChild size="sm" className="h-8 text-xs font-medium">
-              <Link href={`/inscripciones/${tournament.my_team_id}`}>Ver mi inscripción</Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {myTeamsInTournament.length > 0 ? (
+                myTeamsInTournament.map((t) => {
+                  const catName = categories.find((c) => c.id === t.categoryId)?.name;
+                  return (
+                    <Button key={t.teamId} asChild size="sm" className="h-8 text-xs font-medium">
+                      <Link href={`/inscripciones/${t.teamId}`}>
+                        {catName ? `Ver mi inscripción (${catName})` : "Ver mi inscripción"}
+                      </Link>
+                    </Button>
+                  );
+                })
+              ) : (
+                <Button asChild size="sm" className="h-8 text-xs font-medium">
+                  <Link href={`/inscripciones/${tournament.my_team_id}`}>Ver mi inscripción</Link>
+                </Button>
+              )}
+            </div>
           }
         />
-      ) : tournament.status !== "registration_open" ? (
+      ) : registrationClosed ? (
         <EmptyState
           icon={Lock}
           title="La inscripción está cerrada"
@@ -232,51 +290,78 @@ export default async function JoinTournamentPage({ params }: PageProps<"/unirse/
           }
         />
       ) : (
-        <Card size="sm" className="shadow-2xs min-w-0">
-          <CardHeader className="pb-2">
-            <CardTitle>
-              <h2 className="text-sm sm:text-base font-bold uppercase tracking-wider text-foreground">
-                {isFootball
-                  ? "INSCRIBIRSE A TORNEO"
+        <div className="space-y-3">
+          {hasCategories && myTeamsInTournament.length > 0 ? (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1.5">
+              <p className="font-semibold text-foreground flex items-center gap-1.5">
+                <CircleCheck className="size-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                <span>Ya estás inscripto en este torneo — podés sumarte a otra categoría:</span>
+              </p>
+              <div className="flex flex-wrap gap-2 pt-0.5">
+                {myTeamsInTournament.map((t) => {
+                  const catName = categories.find((c) => c.id === t.categoryId)?.name;
+                  return (
+                    <Link
+                      key={t.teamId}
+                      href={`/inscripciones/${t.teamId}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-card px-2 py-1 text-[11px] font-medium text-foreground hover:border-emerald-500 transition-colors"
+                    >
+                      <span>{t.teamName}</span>
+                      {catName ? <span className="text-muted-foreground">({catName})</span> : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          <Card size="sm" className="shadow-2xs min-w-0">
+            <CardHeader className="pb-2">
+              <CardTitle>
+                <h2 className="text-sm sm:text-base font-bold uppercase tracking-wider text-foreground">
+                  {isFootball
+                    ? "INSCRIBIRSE A TORNEO"
+                    : tournament.min_team_size === 1
+                      ? "Inscripción individual"
+                      : `Inscribí tu ${noun}`}
+                </h2>
+              </CardTitle>
+              <p className="text-xs text-muted-foreground leading-snug">
+                {tournament.sport_id.includes("futbol")
+                  ? "Vos quedás como capitán. Podés ingresar tu equipo y sumar los jugadores de tu plantel."
                   : tournament.min_team_size === 1
-                    ? "Inscripción individual"
-                    : `Inscribí tu ${noun}`}
-              </h2>
-            </CardTitle>
-            <p className="text-xs text-muted-foreground leading-snug">
-              {tournament.sport_id.includes("futbol")
-                ? "Vos quedás como capitán. Podés ingresar tu equipo y sumar los jugadores de tu plantel."
-                : tournament.min_team_size === 1
-                  ? "Completá tu nombre y seleccioná tu categoría para inscribirte."
-                  : tournament.min_team_size === 2
-                    ? "Vos quedás como capitán. Poné el nombre de la pareja y, si querés, sumá el email de tu compañero (opcional)."
-                    : "Vos quedás como capitán. Poné el nombre del equipo y sumá los emails de tus compañeros (opcional)."}
-            </p>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <TeamForm
-              mode="register"
-              code={code}
-              tournamentId={tournament.tournament_id}
-              teamSize={minTeamSize}
-              minTeamSize={minTeamSize}
-              maxTeamSize={maxTeamSize}
-              sportId={tournament.sport_id}
-              scoringType={tournament.scoring_type}
-              defaultName={suggestedName(user.fullName, minTeamSize)}
-              captainName={user.fullName}
-              captainEmail={user.email}
-              paymentConfig={paymentConfig}
-              categories={categories.map((c) => ({
-                id: c.id,
-                name: c.name,
-                status: c.status,
-                maxTeams: c.maxTeams,
-                approvedTeamsCount: c.approvedTeamsCount,
-              }))}
-            />
-          </CardContent>
-        </Card>
+                    ? "Completá tu nombre y seleccioná tu categoría para inscribirte."
+                    : tournament.min_team_size === 2
+                      ? "Vos quedás como capitán. Poné el nombre de la pareja y, si querés, sumá el email de tu compañero (opcional)."
+                      : "Vos quedás como capitán. Poné el nombre del equipo y sumá los emails de tus compañeros (opcional)."}
+              </p>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <TeamForm
+                mode="register"
+                code={code}
+                tournamentId={tournament.tournament_id}
+                teamSize={minTeamSize}
+                minTeamSize={minTeamSize}
+                maxTeamSize={maxTeamSize}
+                sportId={tournament.sport_id}
+                scoringType={tournament.scoring_type}
+                defaultName={suggestedName(user.fullName, minTeamSize)}
+                captainName={user.fullName}
+                captainEmail={user.email}
+                paymentConfig={paymentConfig}
+                categories={categories.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                  status: c.status,
+                  maxTeams: c.maxTeams,
+                  approvedTeamsCount: c.approvedTeamsCount,
+                  alreadyRegistered: registeredCategoryIds.has(c.id),
+                }))}
+              />
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

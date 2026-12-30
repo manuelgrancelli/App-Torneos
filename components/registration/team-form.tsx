@@ -29,6 +29,7 @@ export type TeamCategoryOption = {
   status: string;
   maxTeams: number | null;
   approvedTeamsCount: number;
+  alreadyRegistered?: boolean;
 };
 
 type TeamFormProps = {
@@ -85,8 +86,9 @@ export function TeamForm(props: TeamFormProps) {
       ? (props.categories.find(
           (c) =>
             c.status === "registration_open" &&
+            !c.alreadyRegistered &&
             (c.maxTeams === null || c.approvedTeamsCount < c.maxTeams)
-        )?.id ?? props.categories[0]?.id)
+        )?.id ?? props.categories.find((c) => !c.alreadyRegistered)?.id ?? props.categories[0]?.id)
       : undefined;
 
   const initialEmails =
@@ -319,13 +321,21 @@ export function TeamForm(props: TeamFormProps) {
                   {props.categories?.map((cat) => {
                     const isFull = cat.maxTeams !== null && cat.approvedTeamsCount >= cat.maxTeams;
                     const isClosed = cat.status !== "registration_open";
+                    const isJoined = Boolean(cat.alreadyRegistered);
                     const cupoText =
                       cat.maxTeams !== null
                         ? `(${cat.approvedTeamsCount}/${cat.maxTeams})`
                         : `(${cat.approvedTeamsCount} ${isFootball ? "equipos" : "inscriptas"} · sin límite)`;
                     return (
-                      <option key={cat.id} value={cat.id} disabled={isClosed || isFull}>
-                        {cat.name} {isClosed ? "(Inscripción cerrada)" : isFull ? "(Cupo lleno)" : cupoText}
+                      <option key={cat.id} value={cat.id} disabled={isJoined || isClosed || isFull}>
+                        {cat.name}{" "}
+                        {isJoined
+                          ? "(Ya estás inscripto)"
+                          : isClosed
+                            ? "(Inscripción cerrada)"
+                            : isFull
+                              ? "(Cupo lleno)"
+                              : cupoText}
                       </option>
                     );
                   })}
